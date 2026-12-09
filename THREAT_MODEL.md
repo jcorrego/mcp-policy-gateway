@@ -35,9 +35,11 @@
 | Timeout after upstream execution | The request stays `executing`; a retry reuses the request ID as the upstream idempotency token, so no second effect occurs. |
 | Concurrent executor calls | A durable 30-second lease blocks competing calls before expiry. Claim, state and audit commit under one write lock. |
 | Stale executor completion | Finalization checks both random attempt owner and unexpired lease under the write lock. Stale success or failure cannot release a successor's lease. |
+| Policy changes between request and approval/execution | Bind the request to canonical validated policy contents, including the version label, and compare under the write lock before approval or lease claim. Same-label edits also fail closed. |
+| Invented legacy policy provenance | Do not backfill missing request bindings or rebind idempotent replays. Unbound approval/execution admission fails closed. |
 | Audit rewriting by the application | SQLite triggers abort `UPDATE` and `DELETE` on audit events; transitions and their audit events commit atomically. |
 
-Policy is an immutable startup snapshot. Decision and audit records carry its version label and explicit reason, but the label is not a content hash. The operator controls the launch environment and must review configuration changes.
+Policy is an immutable startup snapshot. Decision and audit records carry its version label and explicit reason, but the label is not a content hash. New mutation requests also bind the canonical contents by fingerprint. This hash is not a signature or proof of policy review. The operator controls the launch environment and must review configuration changes. Stop old workers before schema/policy rollout. The check is not global revocation and cannot stop a previously admitted upstream call. Unknown upstream outcomes under a changed policy require exact-snapshot restoration for idempotent recovery or external reconciliation, not a replacement request made blindly. See [ADR 005](docs/adr/005-policy-snapshot-binding.md).
 
 Lease expiry is not upstream cancellation or upstream fencing. A paused executor can still overlap a successor after expiry. The reference requires an idempotent upstream token and a trusted shared wall clock. There is no lease renewal, upstream reconciliation, or transport-level execution timeout. The [lease ADR](docs/adr/004-execution-leases.md) describes recovery and mixed-version limits.
 

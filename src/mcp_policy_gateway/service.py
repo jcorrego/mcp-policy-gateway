@@ -157,6 +157,7 @@ class GatewayService:
                 executed_at=None,
             )
             self.store.insert(request)
+            self.store.bind_policy(request.request_id, self.policy.fingerprint)
             metadata["request_id"] = request.request_id
             self._audit(
                 principal, FREEZE, decision.decision, decision.reason, metadata,
@@ -225,6 +226,10 @@ class GatewayService:
                     principal, action, "invalid_transition", metadata,
                     correlation_id=request_id, state=current.state,
                 )
+            if approve:
+                blocked = self._check_request_policy(principal, action, current, metadata)
+                if blocked is not None:
+                    return blocked
             target = ApprovalState.APPROVED if approve else ApprovalState.REJECTED
             self.store.transition(
                 request_id, ApprovalState.REQUESTED, target,
@@ -265,6 +270,9 @@ class GatewayService:
                     principal, action, "invalid_transition", metadata,
                     correlation_id=request_id, state=current.state,
                 )
+            blocked = self._check_request_policy(principal, action, current, metadata)
+            if blocked is not None:
+                return blocked
             if not self.store.claim_execution(request_id, owner, now, EXECUTION_LEASE_SECONDS):
                 lease = self.store.execution_lease(request_id)
                 assert lease is not None  # failed claim means an unexpired row under this lock
@@ -316,6 +324,22 @@ class GatewayService:
             self.store.release_execution(request_id, owner)
             self._audit(principal, action, Decision.ALLOW, "executed", metadata, request_id)
         return self._operator_result(request_id, "executed")
+
+    def _check_request_policy(
+        self, principal: Principal, action: str, request: ApprovalRequest,
+        metadata: dict[str, Any],
+    ) -> dict[str, Any] | None:
+        """Called under the write lock after authorization, before mutation admission."""
+        stored = self.store.policy_fingerprint(request.request_id)
+        active = self.policy.fingerprint
+        if stored == active:
+            return None
+        reason = "approval_policy_binding_missing" if stored is None else "approval_policy_changed"
+        return self._deny(
+            principal, action, reason,
+            {**metadata, "request_policy_fingerprint": stored, "active_policy_fingerprint": active},
+            correlation_id=request.request_id, state=request.state,
+        )
 
     # ---------------------------------------------------------------------- audit
 

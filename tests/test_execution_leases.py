@@ -172,13 +172,15 @@ service.execute_freeze(Principal('human-01', 'tenant_red',
     assert "execution_resumed" in [e["reason"] for e in restarted.audit_log(request_id)]
 
 
-def test_upgrade_resumes_legacy_executing_row_without_a_lease(tmp_path):
+def test_upgrade_resumes_policy_bound_executing_row_without_a_lease(tmp_path):
     db, clock = tmp_path / "gateway.sqlite3", Clock()
     service, request_id = approved(db, clock)
     with service.store.transaction():
         service.store.transition(request_id, ApprovalState.APPROVED, ApprovalState.EXECUTING)
     service.store.close()
     with sqlite3.connect(db) as connection:
+        # Isolate lease-table compatibility; the request retains its policy binding.
+        # Fully legacy unbound rows fail closed in test_policy_binding.py.
         connection.execute("DROP TABLE IF EXISTS execution_leases")
     upgraded = gateway(db, clock=clock)
     assert upgraded.execute_freeze(HUMAN, request_id)["reason"] == "executed"

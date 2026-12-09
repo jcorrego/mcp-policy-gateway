@@ -10,8 +10,9 @@ Tracked in [issue #1](https://github.com/jcorrego/mcp-policy-gateway/issues/1). 
 ## 0.3: durable approval and audit
 
 - Implemented and merged in [PR #5](https://github.com/jcorrego/mcp-policy-gateway/pull/5): SQLite approval states, a separate operator identity, scoped idempotency, append-only correlated audit records and retry recovery after an unknown upstream outcome.
-- Current increment: durable executor leases, exact-expiry crash recovery, stale-owner completion checks and atomic audit/lease writes. See [ADR 004](docs/adr/004-execution-leases.md) and `tests/test_execution_leases.py`.
-- Remaining: PostgreSQL adapter and its concurrency tests; reconciliation for non-idempotent upstreams; explicit execution deadlines and policy-change handling. Leases do not provide upstream fencing or cancellation.
+- Implemented and merged in [PR #6](https://github.com/jcorrego/mcp-policy-gateway/pull/6): durable executor leases, exact-expiry crash recovery, stale-owner completion checks and atomic audit/lease writes. See [ADR 004](docs/adr/004-execution-leases.md) and `tests/test_execution_leases.py`.
+- Current increment, [issue #7](https://github.com/jcorrego/mcp-policy-gateway/issues/7): bind new requests to canonical validated policy contents; refuse approval and execution admission after a policy change or when historical provenance is missing. See [ADR 005](docs/adr/005-policy-snapshot-binding.md) and `tests/test_policy_binding.py`.
+- Remaining: PostgreSQL adapter and its concurrency tests; reconciliation for non-idempotent or legacy unbound upstream outcomes; explicit execution deadlines and global policy revocation. Leases do not provide upstream fencing or cancellation.
 
 ## 0.4: observability and abuse evaluation
 
