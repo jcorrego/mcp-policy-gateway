@@ -22,6 +22,8 @@ Create an additive `execution_leases` table keyed by request ID. Each lease has 
 
 `ApprovalStore` creates the new table on opening an existing database. No request rows are rewritten. Legacy `executing` rows without leases can resume immediately. Stop all old executor processes before upgrading: older code ignores the lease table. A mixed-version deployment is not safe for call suppression, although the synthetic upstream still deduplicates effects.
 
+That was the lease-only upgrade contract. [ADR 005](005-policy-snapshot-binding.md) adds a stricter admission requirement: an executing row must also have a matching policy binding. A genuinely legacy unbound row can no longer resume automatically. The missing-lease-table regression now retains the binding to isolate lease compatibility; separate tests prove unbound rows fail closed.
+
 ## Proof
 
 `tests/test_execution_leases.py` covers:

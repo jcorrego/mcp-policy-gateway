@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from importlib.resources import files
 from pathlib import Path
 from types import MappingProxyType
@@ -124,6 +125,17 @@ class PolicyEngine:
     @property
     def version(self) -> str:
         return self.config.version
+
+    @property
+    def fingerprint(self) -> str:
+        """Versioned canonical validated contents, independent of JSON layout."""
+        snapshot = {
+            "contract": "gateway-policy-snapshot-v1",
+            "version": self.version,
+            "actions": {name: asdict(rule) for name, rule in self.config.actions.items()},
+        }
+        canonical = json.dumps(snapshot, sort_keys=True, separators=(",", ":"))
+        return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
     def rule(self, action: str) -> ActionRule | None:
         return self.config.actions.get(action)

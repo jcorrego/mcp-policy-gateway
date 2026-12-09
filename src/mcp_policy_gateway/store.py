@@ -63,6 +63,10 @@ CREATE TABLE IF NOT EXISTS approval_requests (
     executed_at REAL,
     UNIQUE (tenant_id, requester, action, idempotency_key)
 );
+CREATE TABLE IF NOT EXISTS approval_policy_bindings (
+    request_id TEXT PRIMARY KEY REFERENCES approval_requests (request_id),
+    fingerprint TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS execution_leases (
     request_id TEXT PRIMARY KEY REFERENCES approval_requests (request_id),
     owner TEXT NOT NULL,
@@ -197,6 +201,20 @@ class ApprovalStore:
                 request.created_at, request.expires_at,
             ),
         )
+
+    def bind_policy(self, request_id: str, fingerprint: str) -> None:
+        """Insert once with the new request and audit, never rebind on a replay."""
+        self._db.execute(
+            "INSERT INTO approval_policy_bindings (request_id, fingerprint) VALUES (?, ?)",
+            (request_id, fingerprint),
+        )
+
+    def policy_fingerprint(self, request_id: str) -> str | None:
+        row = self._db.execute(
+            "SELECT fingerprint FROM approval_policy_bindings WHERE request_id = ?",
+            (request_id,),
+        ).fetchone()
+        return row[0] if row else None
 
     def transition(
         self,
